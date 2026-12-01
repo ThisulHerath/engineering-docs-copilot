@@ -1,0 +1,22 @@
+[
+  {
+    "query": "What should an API error response avoid?",
+    "relevant_chunk_ids": ["api_operations:1"]
+  },
+  {
+    "query": "How do GET and POST differ?",
+    "relevant_chunk_ids": ["api_operations:0"]
+  },
+  {
+    "query": "What is the purpose of a health check?",
+    "relevant_chunk_ids": ["api_operations:0"]
+  },
+  {
+    "query": "Which status codes indicate a server error?",
+    "relevant_chunk_ids": ["api_operations:1"]
+  },
+  {
+    "query": "What should an error response include?",
+    "relevant_chunk_ids": ["api_operations:1"]
+  }
+]
