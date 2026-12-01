@@ -1,0 +1,26 @@
+[
+  {
+    "source_id": "icta_digital_government",
+    "title": "ICTA Digital Government",
+    "url": "https://www.icta.lk/projects/digital-government",
+    "type": "html"
+  },
+  {
+    "source_id": "govlk_online_services",
+    "title": "GOV.LK Online Services",
+    "url": "https://www.gov.lk/government/eservices",
+    "type": "html"
+  },
+  {
+    "source_id": "icta_digital_forms",
+    "title": "ICTA Digital Government Forms",
+    "url": "https://icta.lk/projects/digital-government/digital-government-forms",
+    "type": "html"
+  },
+  {
+    "source_id": "national_digital_government_policy",
+    "title": "National Digital Government Policy",
+    "url": "https://www.icta.lk/icta-assets/uploads/2022/06/Digital-Govt-Policy_Ver-4.2_Latest.pdf",
+    "type": "pdf"
+  }
+]

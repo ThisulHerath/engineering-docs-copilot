@@ -8,6 +8,10 @@ class Document:
     title: str
     source_path: str
     text: str
+    source_url: str | None = None
+    source_type: str = "markdown"
+    fetched_at: str | None = None
+    page_number: int | None = None
 
 
 @dataclass(frozen=True)
@@ -20,6 +24,10 @@ class DocumentChunk:
     start_char: int
     end_char: int
     text: str
+    source_url: str | None = None
+    source_type: str = "markdown"
+    fetched_at: str | None = None
+    page_number: int | None = None
 
 
 def load_markdown_documents(directory: str | Path) -> list[Document]:
@@ -91,6 +99,10 @@ def chunk_documents(
                         start_char=start_char,
                         end_char=end_char,
                         text=chunk_text,
+                        source_url=document.source_url,
+                        source_type=document.source_type,
+                        fetched_at=document.fetched_at,
+                        page_number=document.page_number,
                     )
                 )
                 chunk_index += 1
