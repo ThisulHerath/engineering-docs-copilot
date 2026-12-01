@@ -68,6 +68,16 @@ def chunk_documents(
 
         while start_char < len(document.text):
             end_char = min(start_char + chunk_size, len(document.text))
+
+            if end_char < len(document.text):
+                word_boundary = document.text.rfind(
+                    " ",
+                    start_char,
+                    end_char,
+                )
+                if word_boundary > start_char:
+                    end_char = word_boundary
+
             chunk_text = document.text[start_char:end_char].strip()
 
             if chunk_text:
@@ -88,6 +98,15 @@ def chunk_documents(
             if end_char == len(document.text):
                 break
 
-            start_char = end_char - overlap
+            next_start = max(end_char - overlap, start_char + 1)
+            next_word_boundary = document.text.find(
+                " ",
+                next_start,
+                end_char,
+            )
+            if next_word_boundary != -1:
+                next_start = next_word_boundary + 1
+
+            start_char = next_start
 
     return chunks
