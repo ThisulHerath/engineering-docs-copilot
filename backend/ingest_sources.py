@@ -1,6 +1,9 @@
 import json
 from pathlib import Path
 
+import truststore
+truststore.inject_into_ssl()
+
 from app.ingestion import chunk_documents
 from app.source_loaders import load_source
 
@@ -16,6 +19,7 @@ def main():
     for source in sources:
         loaded_documents = load_source(source)
         documents.extend(loaded_documents)
+
         print(
             f"{source['source_id']}: "
             f"{len(loaded_documents)} document(s) or PDF page(s)"
@@ -26,12 +30,21 @@ def main():
     print(f"\nTotal documents or PDF pages: {len(documents)}")
     print(f"Total chunks: {len(chunks)}")
 
-    for chunk in chunks[:3]:
+    shown_sources = set()
+
+    for chunk in chunks:
+        if chunk.source_path in shown_sources:
+            continue
+
+        shown_sources.add(chunk.source_path)
         preview = " ".join(chunk.text.split())[:240]
+
         print(f"\n[{chunk.chunk_id}] {chunk.title}")
         print(f"Source: {chunk.source_url}")
+
         if chunk.page_number is not None:
             print(f"PDF page: {chunk.page_number}")
+
         print(f"Text: {preview}...")
 
 
