@@ -58,16 +58,37 @@ def _load_html(
     ):
         element.decompose()
 
-    page_title = soup.find("h1")
-    title = (
-        page_title.get_text(" ", strip=True)
-        if page_title
-        else source_title
-    )
+    heading = soup.find("h1")
+    title = heading.get_text(" ", strip=True) if heading else source_title
 
     content = soup.find("main") or soup.find("article") or soup.body or soup
-    text_lines = content.get_text(separator="\n").splitlines()
-    text = "\n".join(line.strip() for line in text_lines if line.strip())
+    raw_lines = content.get_text(separator="\n").splitlines()
+
+    boilerplate_markers = (
+        "this application works best with",
+        "the version that you are using is older than the supported version",
+    )
+
+    text_lines = []
+    for line in raw_lines:
+        cleaned_line = line.strip()
+        if not cleaned_line:
+            continue
+
+        lowered_line = cleaned_line.casefold()
+        if any(marker in lowered_line for marker in boilerplate_markers):
+            continue
+
+        text_lines.append(cleaned_line)
+
+    text = "\n".join(text_lines)
+
+    if heading:
+        heading_text = heading.get_text(" ", strip=True)
+        heading_position = text.find(heading_text)
+
+        if heading_position >= 0:
+            text = text[heading_position:]
 
     if not text:
         return []
