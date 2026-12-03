@@ -1,22 +1,30 @@
 [
   {
-    "query": "What should an API error response avoid?",
-    "relevant_chunk_ids": ["api_operations:1"]
+    "query": "What are the stages in Sri Lanka's gem and jewellery value chain?",
+    "relevant_chunk_ids": [
+      "edb_gems_jewellery_capability_2026:page-003:3"
+    ]
   },
   {
-    "query": "How do GET and POST differ?",
-    "relevant_chunk_ids": ["api_operations:0"]
+    "query": "How long must an institution maintain records of transactions and correspondence?",
+    "relevant_chunk_ids": [
+      "ngja_gem_jewellery_aml_guideline_2026:page-008:1",
+      "ngja_gem_jewellery_aml_guideline_2026:page-027:0",
+      "ngja_gem_jewellery_aml_guideline_2026:page-027:1"
+    ]
   },
   {
-    "query": "What is the purpose of a health check?",
-    "relevant_chunk_ids": ["api_operations:0"]
+    "query": "What records must gem and jewellery dealers keep, and for how long?",
+    "relevant_chunk_ids": [
+      "ngja_gem_jewellery_aml_guideline_2026:page-008:1",
+      "ngja_gem_jewellery_aml_guideline_2026:page-027:0",
+      "ngja_gem_jewellery_aml_guideline_2026:page-027:1"
+    ]
   },
   {
-    "query": "Which status codes indicate a server error?",
-    "relevant_chunk_ids": ["api_operations:1"]
-  },
-  {
-    "query": "What should an error response include?",
-    "relevant_chunk_ids": ["api_operations:1"]
+    "query": "Which authority regulates and licenses Sri Lanka's gem and jewellery sector?",
+    "relevant_chunk_ids": [
+      "ngja_gem_jewellery_aml_guideline_2026:page-005:0"
+    ]
   }
 ]
