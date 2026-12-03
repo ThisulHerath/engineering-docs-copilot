@@ -1,7 +1,9 @@
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 import truststore
+
 truststore.inject_into_ssl()
 
 from app.ingestion import chunk_documents
@@ -10,6 +12,7 @@ from app.source_loaders import load_source
 
 BACKEND_DIRECTORY = Path(__file__).resolve().parent
 MANIFEST_FILE = BACKEND_DIRECTORY / "data" / "sources.json"
+CHUNKS_FILE = BACKEND_DIRECTORY / "data" / "processed_chunks.json"
 
 
 def main():
@@ -27,8 +30,19 @@ def main():
 
     chunks = chunk_documents(documents)
 
+    CHUNKS_FILE.write_text(
+        json.dumps(
+            [asdict(chunk) for chunk in chunks],
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
     print(f"\nTotal documents or PDF pages: {len(documents)}")
     print(f"Total chunks: {len(chunks)}")
+    print(f"Saved chunks to: {CHUNKS_FILE}")
 
     shown_sources = set()
 
