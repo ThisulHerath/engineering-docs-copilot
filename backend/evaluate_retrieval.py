@@ -20,7 +20,11 @@ def evaluate_retriever(name, retriever, cases):
     print(f"\n{name}")
 
     for case in cases:
-        results = retriever.search(case["query"], top_k=3)
+        # Retrieve the full ranked list to find relevant chunks below rank 3.
+        results = retriever.search(
+            case["query"],
+            top_k=len(retriever.chunks),
+        )
         relevant_ids = set(case["relevant_chunk_ids"])
 
         first_relevant_rank = next(
@@ -35,24 +39,32 @@ def evaluate_retriever(name, retriever, cases):
         if first_relevant_rank == 1:
             hit_at_1 += 1
 
-        if first_relevant_rank is not None:
+        if first_relevant_rank is not None and first_relevant_rank <= 3:
             hit_at_3 += 1
             reciprocal_ranks.append(1 / first_relevant_rank)
-            rank_label = str(first_relevant_rank)
         else:
             reciprocal_ranks.append(0)
-            rank_label = "not in top 3"
 
         if first_relevant_rank is None:
-            print("Top retrieved chunks for this miss:")
-            for rank, (chunk, score) in enumerate(results, start=1):
-                preview = " ".join(chunk.text.split())[:180]
-                print(
-                    f"  {rank}. {chunk.chunk_id} "
-                    f"score={score:.4f}: {preview}"
-                )        
+            rank_label = "not retrieved"
+        elif first_relevant_rank > 3:
+            rank_label = f"{first_relevant_rank} (outside top 3)"
+        else:
+            rank_label = str(first_relevant_rank)
 
         print(f"Relevant result rank: {rank_label} | {case['query']}")
+
+        if first_relevant_rank is None or first_relevant_rank > 3:
+            print("Top 3 candidates:")
+            if not results:
+                print("  No results returned.")
+            else:
+                for rank, (chunk, score) in enumerate(results[:3], start=1):
+                    preview = " ".join(chunk.text.split())[:180]
+                    print(
+                        f"  {rank}. {chunk.chunk_id} "
+                        f"score={score:.4f}: {preview}"
+                    )
 
     case_count = len(cases)
 
@@ -76,7 +88,11 @@ def main():
 
     print("\nBuilding FastEmbed retriever...")
     embedding_retriever = EmbeddingRetriever(chunks)
-    evaluate_retriever("FastEmbed dense embeddings", embedding_retriever, cases)
+    evaluate_retriever(
+        "FastEmbed dense embeddings",
+        embedding_retriever,
+        cases,
+    )
 
 
 if __name__ == "__main__":
