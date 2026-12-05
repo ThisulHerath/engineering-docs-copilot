@@ -1,6 +1,7 @@
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 from fastembed import TextEmbedding
+from fastembed.rerank.cross_encoder import TextCrossEncoder
 
 from .ingestion import DocumentChunk
 
@@ -80,4 +81,76 @@ class EmbeddingRetriever:
         return [
             (self.chunks[index], float(scores[index]))
             for index in ranked_indices
+        ]
+
+class HybridRerankingRetriever:
+    RERANKER_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
+
+    def __init__(
+        self,
+        chunks: list[DocumentChunk],
+        candidate_k: int = 20,
+    ):
+        if candidate_k < 1:
+            raise ValueError("candidate_k must be at least 1")
+
+        self.chunks = chunks
+        self.candidate_k = candidate_k
+        self.tfidf_retriever = TfidfRetriever(chunks)
+        self.embedding_retriever = EmbeddingRetriever(chunks)
+        self.reranker = (
+            TextCrossEncoder(model_name=self.RERANKER_MODEL)
+            if chunks
+            else None
+        )
+
+    def search(
+        self,
+        query: str,
+        top_k: int = 3,
+    ) -> list[tuple[DocumentChunk, float]]:
+        if (
+            not query.strip()
+            or top_k < 1
+            or not self.chunks
+            or self.reranker is None
+        ):
+            return []
+
+        candidates_by_id = {}
+
+        for retriever in (
+            self.tfidf_retriever,
+            self.embedding_retriever,
+        ):
+            results = retriever.search(query, top_k=self.candidate_k)
+            for chunk, _ in results:
+                candidates_by_id[chunk.chunk_id] = chunk
+
+        candidates = list(candidates_by_id.values())
+        if not candidates:
+            return []
+
+        scores = list(
+            self.reranker.rerank(
+                query,
+                [chunk.text for chunk in candidates],
+            )
+        )
+
+        if len(scores) != len(candidates):
+            raise ValueError(
+                "The reranker returned a different number of scores "
+                "than candidate chunks."
+            )
+
+        ranked_results = sorted(
+            zip(candidates, scores),
+            key=lambda item: float(item[1]),
+            reverse=True,
+        )
+
+        return [
+            (chunk, float(score))
+            for chunk, score in ranked_results[:top_k]
         ]
