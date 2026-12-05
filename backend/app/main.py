@@ -6,6 +6,7 @@ from fastapi import FastAPI, Query
 
 from .ingestion import DocumentChunk
 from .retrieval import TfidfRetriever
+from .retrieval import HybridRerankingRetriever
 
 
 CHUNKS_FILE = (
@@ -30,8 +31,8 @@ def load_chunks() -> list[DocumentChunk]:
 
 
 @lru_cache(maxsize=1)
-def get_retriever() -> TfidfRetriever:
-    return TfidfRetriever(load_chunks())
+def get_retriever() -> HybridRerankingRetriever:
+    return HybridRerankingRetriever(load_chunks())
 
 
 @app.get("/health")
