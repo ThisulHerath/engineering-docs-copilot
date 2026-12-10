@@ -1,0 +1,80 @@
+import os
+from functools import lru_cache
+from pathlib import Path
+
+from dotenv import load_dotenv
+from openai import OpenAI
+
+from .ingestion import DocumentChunk
+
+
+BACKEND_DIRECTORY = Path(__file__).resolve().parents[1]
+load_dotenv(BACKEND_DIRECTORY / ".env")
+
+
+@lru_cache(maxsize=1)
+def get_llm_client() -> OpenAI:
+    base_url = os.getenv("AZURE_OPENAI_BASE_URL")
+    api_key = os.getenv("AZURE_OPENAI_API_KEY")
+
+    if not base_url:
+        raise RuntimeError("AZURE_OPENAI_BASE_URL is missing from backend/.env")
+
+    if not api_key:
+        raise RuntimeError("AZURE_OPENAI_API_KEY is missing from backend/.env")
+
+    return OpenAI(
+        base_url=base_url,
+        api_key=api_key,
+    )
+
+
+def generate_answer(
+    question: str,
+    chunks: list[DocumentChunk],
+) -> str:
+    deployment_name = os.getenv("AZURE_OPENAI_DEPLOYMENT")
+
+    if not deployment_name:
+        raise RuntimeError(
+            "AZURE_OPENAI_DEPLOYMENT is missing from backend/.env"
+        )
+
+    evidence_parts = []
+
+    for citation_number, chunk in enumerate(chunks, start=1):
+        location = chunk.title
+
+        if chunk.page_number is not None:
+            location += f", page {chunk.page_number}"
+
+        evidence_parts.append(
+            f"[{citation_number}] {location}\n{chunk.text}"
+        )
+
+    evidence = "\n\n".join(evidence_parts)
+
+    response = get_llm_client().responses.create(
+        model=deployment_name,
+        instructions=(
+            "Answer the user's question using only the supplied evidence. "
+            "Cite evidence with its matching number, for example [1]. "
+            "Never invent a citation. If the evidence does not answer the "
+            "question, say that the available documents do not provide "
+            "enough information. For legal or compliance topics, describe "
+            "what the cited document says; do not present it as legal advice."
+        ),
+        input=(
+            f"Question:\n{question}\n\n"
+            f"Retrieved evidence:\n{evidence}"
+        ),
+        max_output_tokens=300,
+        store=False,
+    )
+
+    answer = response.output_text.strip()
+
+    if not answer:
+        return "The model returned an empty answer."
+
+    return answer
