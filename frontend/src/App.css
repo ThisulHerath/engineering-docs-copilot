@@ -386,3 +386,134 @@
     flex-direction: column;
   }
 }
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid #e3e5ec;
+  border-radius: 999px;
+  background: transparent;
+  color: #555d70;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.theme-toggle:hover {
+  border-color: #929bbf;
+  color: #303c72;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  background: #11141c;
+}
+
+html[data-theme="dark"] body {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(52 63 105 / 28%), transparent 48%),
+    #11141c;
+}
+
+html[data-theme="dark"] .topbar {
+  border-color: #2a2f3b;
+}
+
+html[data-theme="dark"] .brand,
+html[data-theme="dark"] .hero h1,
+html[data-theme="dark"] .response-card h2,
+html[data-theme="dark"] .source-details h4 {
+  color: #edf0f8;
+}
+
+html[data-theme="dark"] .status-badge,
+html[data-theme="dark"] .theme-toggle,
+html[data-theme="dark"] .grounded-badge {
+  border-color: #363d4d;
+  color: #c0c7d8;
+}
+
+html[data-theme="dark"] .hero-description,
+html[data-theme="dark"] .answer-text {
+  color: #c0c6d5;
+}
+
+html[data-theme="dark"] .question-form,
+html[data-theme="dark"] .response-card {
+  border-color: #303747;
+  background: #1a1f2a;
+}
+
+html[data-theme="dark"] .question-form textarea {
+  background: transparent;
+  color: #edf0f8;
+}
+
+html[data-theme="dark"] .question-form textarea::placeholder {
+  color: #858da0;
+}
+
+html[data-theme="dark"] .form-footer,
+html[data-theme="dark"] .sources-section {
+  border-color: #303747;
+}
+
+html[data-theme="dark"] .character-count,
+html[data-theme="dark"] .examples-label,
+html[data-theme="dark"] .page-footer,
+html[data-theme="dark"] .loading-card p,
+html[data-theme="dark"] .error-card p,
+html[data-theme="dark"] .source-details p {
+  color: #929bad;
+}
+
+html[data-theme="dark"] .example-button {
+  border-color: #363d4d;
+  background: #1a1f2a;
+  color: #c0c7d8;
+}
+
+html[data-theme="dark"] .example-button:hover:not(:disabled),
+html[data-theme="dark"] .theme-toggle:hover {
+  border-color: #7886bd;
+  color: #dce3ff;
+}
+
+html[data-theme="dark"] .source-item {
+  border-color: #303747;
+  background: #202633;
+}
+
+html[data-theme="dark"] .source-number {
+  background: #303a5d;
+  color: #e0e6ff;
+}
+
+html[data-theme="dark"] .source-details a {
+  color: #b8c5ff;
+}
+
+html[data-theme="dark"] .grounded-badge {
+  border-color: #285741;
+  background: #1b3329;
+  color: #9be0bb;
+}
+
+html[data-theme="dark"] .error-card {
+  border-color: #593d44;
+  background: #2a1c22;
+}
+
+html[data-theme="dark"] .error-card h2 {
+  color: #ffb3b3;
+}
+
+@media (max-width: 640px) {
+  .theme-toggle {
+    padding: 7px 9px;
+    font-size: 10px;
+  }
+}

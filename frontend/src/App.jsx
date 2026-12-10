@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useEffect } from 'react'
 import './App.css'
 
 const exampleQuestions = [
@@ -8,6 +9,14 @@ const exampleQuestions = [
 ]
 
 function App() {
+const [theme, setTheme] = useState(
+  () => localStorage.getItem('copilot-theme') || 'light',
+)
+
+useEffect(() => {
+  document.documentElement.dataset.theme = theme
+  localStorage.setItem('copilot-theme', theme)
+}, [theme])  
   const [query, setQuery] = useState('')
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
