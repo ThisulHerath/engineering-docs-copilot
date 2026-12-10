@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import './App.css'
 
 const exampleQuestions = [
@@ -9,18 +8,18 @@ const exampleQuestions = [
 ]
 
 function App() {
-const [theme, setTheme] = useState(
-  () => localStorage.getItem('copilot-theme') || 'light',
-)
-
-useEffect(() => {
-  document.documentElement.dataset.theme = theme
-  localStorage.setItem('copilot-theme', theme)
-}, [theme])  
+  const [theme, setTheme] = useState(
+    () => localStorage.getItem('copilot-theme') || 'light',
+  )
   const [query, setQuery] = useState('')
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    localStorage.setItem('copilot-theme', theme)
+  }, [theme])
 
   async function askQuestion(question = query) {
     const cleanedQuestion = question.trim()
@@ -68,6 +67,10 @@ useEffect(() => {
     askQuestion()
   }
 
+  function toggleTheme() {
+    setTheme(theme === 'light' ? 'dark' : 'light')
+  }
+
   return (
     <main className="app-shell">
       <header className="topbar">
@@ -75,10 +78,23 @@ useEffect(() => {
           <span className="brand-mark">EC</span>
           <span>Engineering Docs Copilot</span>
         </a>
-        <span className="status-badge">
-          <span className="status-dot" />
-          Sri Lanka gems knowledge base
-        </span>
+
+        <div className="header-actions">
+          <button
+            className="theme-toggle"
+            type="button"
+            onClick={toggleTheme}
+            aria-label={`Switch to ${theme === 'light' ? 'night' : 'day'} mode`}
+          >
+            <span aria-hidden="true">{theme === 'light' ? '☾' : '☀'}</span>
+            {theme === 'light' ? 'Night mode' : 'Day mode'}
+          </button>
+
+          <span className="status-badge">
+            <span className="status-dot" />
+            Sri Lanka gems knowledge base
+          </span>
+        </div>
       </header>
 
       <section className="hero">
