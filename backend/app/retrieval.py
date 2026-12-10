@@ -1,156 +1,179 @@
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
-from fastembed import TextEmbedding
-from fastembed.rerank.cross_encoder import TextCrossEncoder
+from datetime import datetime, timezone
+from io import BytesIO
 
-from .ingestion import DocumentChunk
+import requests
+from bs4 import BeautifulSoup, NavigableString
+from pypdf import PdfReader
+
+from .ingestion import Document
 
 
-class TfidfRetriever:
-    def __init__(self, chunks: list[DocumentChunk]):
-        self.chunks = chunks
-        self.vectorizer = TfidfVectorizer(
-            lowercase=True,
-            ngram_range=(1, 2),
-            stop_words="english",
+def load_source(source: dict) -> list[Document]:
+    source_id = source["source_id"]
+    source_title = source["title"]
+    source_url = source["url"]
+    source_type = source["type"].lower()
+
+    response = requests.get(
+        source_url,
+        timeout=30,
+        headers={"User-Agent": "EngineeringDocsCopilot/0.1"},
+    )
+    response.raise_for_status()
+
+    fetched_at = datetime.now(timezone.utc).isoformat()
+
+    if source_type == "html":
+        return _load_html(
+            response.text,
+            source_id,
+            source_title,
+            source_url,
+            fetched_at,
         )
 
-        if chunks:
-            chunk_texts = [chunk.text for chunk in chunks]
-            self.chunk_vectors = self.vectorizer.fit_transform(chunk_texts)
-        else:
-            self.chunk_vectors = None
+    if source_type == "pdf":
+        return _load_pdf(
+            response.content,
+            source_id,
+            source_title,
+            source_url,
+            fetched_at,
+        )
 
-    def search(
-        self,
-        query: str,
-        top_k: int = 3,
-    ) -> list[tuple[DocumentChunk, float]]:
-        if not query.strip() or top_k < 1 or self.chunk_vectors is None:
-            return []
+    raise ValueError(f"Unsupported source type: {source_type}")
 
-        query_vector = self.vectorizer.transform([query])
-        scores = cosine_similarity(
-            query_vector,
-            self.chunk_vectors,
-        ).flatten()
 
-        ranked_indices = scores.argsort()[::-1][:top_k]
+def _table_to_text(table) -> str:
+    """Convert an HTML table into newline-separated, pipe-delimited rows."""
+    rows = []
 
-        return [
-            (self.chunks[index], float(scores[index]))
-            for index in ranked_indices
-            if scores[index] > 0
+    for row in table.find_all("tr"):
+        cells = [
+            " ".join(cell.stripped_strings)
+            for cell in row.find_all(["th", "td"])
         ]
+        cells = [cell for cell in cells if cell]
 
-class EmbeddingRetriever:
-    MODEL_NAME = "BAAI/bge-small-en-v1.5"
+        if cells:
+            rows.append(" | ".join(cells))
 
-    def __init__(self, chunks: list[DocumentChunk]):
-        self.chunks = chunks
-        self.model: TextEmbedding | None = None
-        self.chunk_vectors = []
+    if not rows:
+        return ""
 
-        if chunks:
-            self.model = TextEmbedding(model_name=self.MODEL_NAME)
-            self.chunk_vectors = list(
-                self.model.passage_embed([chunk.text for chunk in chunks])
-            )
+    return "\n" + "\n".join(rows) + "\n"
 
-    def search(
-        self,
-        query: str,
-        top_k: int = 3,
-    ) -> list[tuple[DocumentChunk, float]]:
-        if (
-            not query.strip()
-            or top_k < 1
-            or self.model is None
-            or not self.chunk_vectors
-        ):
-            return []
 
-        query_vector = next(iter(self.model.query_embed([query])))
-        scores = cosine_similarity(
-            query_vector.reshape(1, -1),
-            self.chunk_vectors,
-        ).flatten()
+def _load_html(
+    html: str,
+    source_id: str,
+    source_title: str,
+    source_url: str,
+    fetched_at: str,
+) -> list[Document]:
+    soup = BeautifulSoup(html, "html.parser")
 
-        ranked_indices = scores.argsort()[::-1][:top_k]
-
-        return [
-            (self.chunks[index], float(scores[index]))
-            for index in ranked_indices
+    # Remove common elements that are usually not part of a page's main content.
+    for element in soup(
+        [
+            "script",
+            "style",
+            "nav",
+            "footer",
+            "header",
+            "noscript",
+            "form",
+            "aside",
         ]
-
-class HybridRerankingRetriever:
-    RERANKER_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
-
-    def __init__(
-        self,
-        chunks: list[DocumentChunk],
-        candidate_k: int = 20,
     ):
-        if candidate_k < 1:
-            raise ValueError("candidate_k must be at least 1")
+        element.decompose()
 
-        self.chunks = chunks
-        self.candidate_k = candidate_k
-        self.tfidf_retriever = TfidfRetriever(chunks)
-        self.embedding_retriever = EmbeddingRetriever(chunks)
-        self.reranker = (
-            TextCrossEncoder(model_name=self.RERANKER_MODEL)
-            if chunks
-            else None
-        )
+    page_heading = soup.find("h1")
+    content_heading = page_heading or soup.find("h2")
 
-    def search(
-        self,
-        query: str,
-        top_k: int = 3,
-    ) -> list[tuple[DocumentChunk, float]]:
-        if (
-            not query.strip()
-            or top_k < 1
-            or not self.chunks
-            or self.reranker is None
-        ):
-            return []
+    title = (
+        page_heading.get_text(" ", strip=True)
+        if page_heading
+        else source_title
+    )
 
-        candidates_by_id = {}
+    content = soup.find("main") or soup.find("article") or soup.body or soup
 
-        for retriever in (
-            self.tfidf_retriever,
-            self.embedding_retriever,
-        ):
-            results = retriever.search(query, top_k=self.candidate_k)
-            for chunk, _ in results:
-                candidates_by_id[chunk.chunk_id] = chunk
+    # Keep HTML table rows intact as separate lines before extracting page text.
+    for table in content.find_all("table"):
+        table_text = _table_to_text(table)
 
-        candidates = list(candidates_by_id.values())
-        if not candidates:
-            return []
+        if table_text:
+            table.replace_with(NavigableString(table_text))
+        else:
+            table.decompose()
 
-        scores = list(
-            self.reranker.rerank(
-                query,
-                [chunk.text for chunk in candidates],
-            )
-        )
+    text_lines = content.get_text(separator="\n").splitlines()
+    text = "\n".join(line.strip() for line in text_lines if line.strip())
 
-        if len(scores) != len(candidates):
+    if source_id == "ngja_gem_dealer_licence_process":
+        # The page has site navigation before its actual licence section.
+        marker = "Gem Dealer License"
+        heading_position = text.casefold().find(marker.casefold())
+
+        if heading_position < 0:
             raise ValueError(
-                "The reranker returned a different number of scores "
-                "than candidate chunks."
+                f"Could not find {marker!r} in source {source_id!r}"
             )
 
-        ranked_results = sorted(
-            zip(candidates, scores),
-            key=lambda item: float(item[1]),
-            reverse=True,
+        text = text[heading_position:]
+        title = source_title
+
+    elif content_heading:
+        heading_text = content_heading.get_text(" ", strip=True)
+        heading_position = text.casefold().find(heading_text.casefold())
+
+        if heading_position >= 0:
+            text = text[heading_position:]
+
+    if not text:
+        return []
+
+    return [
+        Document(
+            document_id=source_id,
+            title=title,
+            source_path=f"{source_id}.html",
+            text=text,
+            source_url=source_url,
+            source_type="html",
+            fetched_at=fetched_at,
+        )
+    ]
+
+
+def _load_pdf(
+    pdf_bytes: bytes,
+    source_id: str,
+    source_title: str,
+    source_url: str,
+    fetched_at: str,
+) -> list[Document]:
+    reader = PdfReader(BytesIO(pdf_bytes))
+    documents = []
+
+    for page_number, page in enumerate(reader.pages, start=1):
+        text = (page.extract_text() or "").strip()
+
+        if not text:
+            continue
+
+        documents.append(
+            Document(
+                document_id=f"{source_id}:page-{page_number:03d}",
+                title=source_title,
+                source_path=f"{source_id}.pdf",
+                text=text,
+                source_url=source_url,
+                source_type="pdf",
+                fetched_at=fetched_at,
+                page_number=page_number,
+            )
         )
 
-        return [
-            (chunk, float(score))
-            for chunk, score in ranked_results[:top_k]
-        ]
+    return documents

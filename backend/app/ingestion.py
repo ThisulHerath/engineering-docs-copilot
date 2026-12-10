@@ -36,6 +36,7 @@ def load_markdown_documents(directory: str | Path) -> list[Document]:
 
     for path in sorted(documents_path.rglob("*.md")):
         text = path.read_text(encoding="utf-8").strip()
+
         if not text:
             continue
 
@@ -71,22 +72,68 @@ def chunk_documents(
     chunks = []
 
     for document in documents:
+        text = document.text
         start_char = 0
         chunk_index = 0
+        minimum_tail_size = max(100, chunk_size // 4)
 
-        while start_char < len(document.text):
-            end_char = min(start_char + chunk_size, len(document.text))
+        while start_char < len(text):
+            target_end = min(start_char + chunk_size, len(text))
+            end_char = target_end
 
-            if end_char < len(document.text):
-                word_boundary = document.text.rfind(
-                    " ",
-                    start_char,
+            if target_end < len(text):
+                # Prefer a newline in the latter half of the chunk.
+                line_boundary = text.rfind(
+                    "\n",
+                    start_char + chunk_size // 2,
+                    target_end,
+                )
+
+                if line_boundary > start_char:
+                    end_char = line_boundary
+                else:
+                    # If there is no suitable newline, use a word boundary.
+                    word_boundary = text.rfind(
+                        " ",
+                        start_char + chunk_size // 2,
+                        target_end,
+                    )
+
+                    if word_boundary > start_char:
+                        end_char = word_boundary
+
+            next_start = None
+
+            if end_char < len(text):
+                overlap_start = max(end_char - overlap, start_char + 1)
+
+                # Resume at a line boundary when possible.
+                next_line_boundary = text.find(
+                    "\n",
+                    overlap_start,
                     end_char,
                 )
-                if word_boundary > start_char:
-                    end_char = word_boundary
 
-            chunk_text = document.text[start_char:end_char].strip()
+                if next_line_boundary >= 0:
+                    next_start = next_line_boundary + 1
+                else:
+                    next_word_boundary = text.find(
+                        " ",
+                        overlap_start,
+                        end_char,
+                    )
+                    next_start = (
+                        next_word_boundary + 1
+                        if next_word_boundary >= 0
+                        else overlap_start
+                    )
+
+                # Include a very short remainder in this chunk.
+                if len(text) - next_start < minimum_tail_size:
+                    end_char = len(text)
+                    next_start = None
+
+            chunk_text = text[start_char:end_char].strip()
 
             if chunk_text:
                 chunks.append(
@@ -107,17 +154,8 @@ def chunk_documents(
                 )
                 chunk_index += 1
 
-            if end_char == len(document.text):
+            if end_char == len(text):
                 break
-
-            next_start = max(end_char - overlap, start_char + 1)
-            next_word_boundary = document.text.find(
-                " ",
-                next_start,
-                end_char,
-            )
-            if next_word_boundary != -1:
-                next_start = next_word_boundary + 1
 
             start_char = next_start
 
