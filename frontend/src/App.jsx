@@ -1,121 +1,198 @@
 import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
 import './App.css'
 
+const exampleQuestions = [
+  "What are the stages in Sri Lanka's gem and jewellery value chain?",
+  'How long must dealers retain transaction records?',
+  'Which authority regulates Sri Lanka’s gem and jewellery sector?',
+]
+
 function App() {
-  const [count, setCount] = useState(0)
+  const [query, setQuery] = useState('')
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState('')
+  const [isLoading, setIsLoading] = useState(false)
+
+  async function askQuestion(question = query) {
+    const cleanedQuestion = question.trim()
+
+    if (!cleanedQuestion || isLoading) {
+      return
+    }
+
+    setQuery(cleanedQuestion)
+    setResult(null)
+    setError('')
+    setIsLoading(true)
+
+    try {
+      const response = await fetch('/api/ask', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          query: cleanedQuestion,
+          top_k: 3,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.detail || 'The request could not be completed.')
+      }
+
+      setResult(data)
+    } catch (requestError) {
+      setError(
+        requestError.message ||
+          'Could not reach the API. Check that the backend is running.',
+      )
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault()
+    askQuestion()
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <main className="app-shell">
+      <header className="topbar">
+        <a className="brand" href="/" aria-label="Copilot home">
+          <span className="brand-mark">EC</span>
+          <span>Engineering Docs Copilot</span>
+        </a>
+        <span className="status-badge">
+          <span className="status-dot" />
+          Sri Lanka gems knowledge base
+        </span>
+      </header>
 
-      <div className="ticks"></div>
+      <section className="hero">
+        <p className="eyebrow">DOCUMENT-ASSISTED RESEARCH</p>
+        <h1>Ask the gems and jewellery sector.</h1>
+        <p className="hero-description">
+          Get answers grounded in Sri Lankan industry and regulatory documents,
+          with sources you can check.
+        </p>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
+        <form className="question-form" onSubmit={handleSubmit}>
+          <label className="sr-only" htmlFor="question">
+            Your question
+          </label>
+          <textarea
+            id="question"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Ask a question about the Sri Lankan gems and jewellery sector..."
+            rows={3}
+            maxLength={1000}
+          />
+          <div className="form-footer">
+            <span className="character-count">{query.length}/1000</span>
+            <button
+              className="ask-button"
+              type="submit"
+              disabled={!query.trim() || isLoading}
+            >
+              {isLoading ? 'Finding an answer…' : 'Ask copilot'}
+              {!isLoading && <span aria-hidden="true">→</span>}
+            </button>
+          </div>
+        </form>
+
+        <div className="examples">
+          <span className="examples-label">Try asking</span>
+          {exampleQuestions.map((question) => (
+            <button
+              className="example-button"
+              key={question}
+              type="button"
+              onClick={() => askQuestion(question)}
+              disabled={isLoading}
+            >
+              {question}
+            </button>
+          ))}
         </div>
       </section>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      {isLoading && (
+        <section className="response-card loading-card" aria-live="polite">
+          <span className="loading-indicator" />
+          <div>
+            <h2>Searching the documents</h2>
+            <p>Retrieving relevant passages and preparing a grounded answer.</p>
+          </div>
+        </section>
+      )}
+
+      {error && (
+        <section className="response-card error-card" role="alert">
+          <h2>We couldn’t get an answer</h2>
+          <p>{error}</p>
+        </section>
+      )}
+
+      {result && (
+        <section className="response-card answer-card" aria-live="polite">
+          <div className="answer-heading">
+            <div>
+              <p className="eyebrow">COPILOT RESPONSE</p>
+              <h2>Your answer</h2>
+            </div>
+            <span className="grounded-badge">Source-grounded</span>
+          </div>
+
+          <p className="answer-text">{result.answer}</p>
+
+          {result.sources?.length > 0 && (
+            <div className="sources-section">
+              <h3>Sources</h3>
+              <div className="source-list">
+                {result.sources.map((source, index) => (
+                  <article
+                    className="source-item"
+                    key={source.chunk_id || `${source.title}-${index}`}
+                  >
+                    <span className="source-number">
+                      {source.source_number ?? index + 1}
+                    </span>
+                    <div className="source-details">
+                      <h4>{source.title || 'Source document'}</h4>
+                      <p>
+                        {source.page_number
+                          ? `Page ${source.page_number}`
+                          : source.source_path}
+                      </p>
+                      {source.source_url && (
+                        <a
+                          href={source.source_url}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Open original document
+                          <span aria-hidden="true"> ↗</span>
+                        </a>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      <footer className="page-footer">
+        Answers are generated from the retrieved documents. Check the cited
+        source for important decisions.
+      </footer>
+    </main>
   )
 }
 
