@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from io import BytesIO
 
 import requests
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, NavigableString
 from pypdf import PdfReader
 
 from .ingestion import Document
@@ -44,6 +44,26 @@ def load_source(source: dict) -> list[Document]:
     raise ValueError(f"Unsupported source type: {source_type}")
 
 
+def _table_to_text(table) -> str:
+    """Convert an HTML table into newline-separated, pipe-delimited rows."""
+    rows = []
+
+    for row in table.find_all("tr"):
+        cells = [
+            " ".join(cell.stripped_strings)
+            for cell in row.find_all(["th", "td"])
+        ]
+        cells = [cell for cell in cells if cell]
+
+        if cells:
+            rows.append(" | ".join(cells))
+
+    if not rows:
+        return ""
+
+    return "\n" + "\n".join(rows) + "\n"
+
+
 def _load_html(
     html: str,
     source_id: str,
@@ -54,7 +74,16 @@ def _load_html(
     soup = BeautifulSoup(html, "html.parser")
 
     for element in soup(
-        ["script", "style", "nav", "footer", "header", "noscript", "form"]
+        [
+            "script",
+            "style",
+            "nav",
+            "footer",
+            "header",
+            "noscript",
+            "form",
+            "aside",
+        ]
     ):
         element.decompose()
 
@@ -68,12 +97,35 @@ def _load_html(
     )
 
     content = soup.find("main") or soup.find("article") or soup.body or soup
+
+    # Keep each table row together before extracting the page text.
+    for table in content.find_all("table"):
+        table_text = _table_to_text(table)
+
+        if table_text:
+            table.replace_with(NavigableString(table_text))
+        else:
+            table.decompose()
+
     text_lines = content.get_text(separator="\n").splitlines()
     text = "\n".join(line.strip() for line in text_lines if line.strip())
 
-    if content_heading:
+    if source_id == "ngja_gem_dealer_licence_process":
+        # Skip the NGJA site navigation and start at the licence section.
+        marker = "Gem Dealer License"
+        heading_position = text.casefold().find(marker.casefold())
+
+        if heading_position < 0:
+            raise ValueError(
+                f"Could not find {marker!r} in source {source_id!r}"
+            )
+
+        text = text[heading_position:]
+        title = source_title
+
+    elif content_heading:
         heading_text = content_heading.get_text(" ", strip=True)
-        heading_position = text.find(heading_text)
+        heading_position = text.casefold().find(heading_text.casefold())
 
         if heading_position >= 0:
             text = text[heading_position:]
@@ -106,6 +158,7 @@ def _load_pdf(
 
     for page_number, page in enumerate(reader.pages, start=1):
         text = (page.extract_text() or "").strip()
+
         if not text:
             continue
 
