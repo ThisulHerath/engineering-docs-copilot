@@ -7,6 +7,12 @@ from openai import OpenAI
 
 from .ingestion import DocumentChunk
 
+import json 
+from typing import Any
+
+from .retrieval import HybridRerankingRetriever
+from .tools import search_knowledge_base
+
 SEARCH_KNOWLEDGE_BASE_TOOL = {
     "type": "function",
     "name": "search_knowledge_base",
@@ -55,6 +61,37 @@ def get_llm_client() -> OpenAI:
         api_key=api_key,
     )
 
+def execute_tool_call(
+    tool_name: str,
+    arguments_json: str,
+    retriever: HybridRerankingRetriever,
+) -> list[dict[str, Any]]:
+    """Validate and execute one model-requested tool call."""
+
+    if tool_name != "search_knowledge_base":
+        raise ValueError(f"Unsupported tool: {tool_name}")
+
+    try:
+        arguments = json.loads(arguments_json)
+    except json.JSONDecodeError as error:
+        raise ValueError("The tool arguments were not valid JSON.") from error
+
+    if not isinstance(arguments, dict):
+        raise ValueError("The tool arguments must be a JSON object.")
+
+    query = arguments.get("query")
+    if not isinstance(query, str):
+        raise ValueError("The tool query must be a string.")
+
+    top_k = arguments.get("top_k", 5)
+    if isinstance(top_k, bool) or not isinstance(top_k, int):
+        raise ValueError("top_k must be an integer.")
+
+    return search_knowledge_base(
+        query=query,
+        retriever=retriever,
+        top_k=top_k,
+    )
 
 def generate_answer(
     question: str,
