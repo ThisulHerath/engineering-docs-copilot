@@ -112,26 +112,21 @@ def ask_question(request: AskRequest):
             detail="The query must contain at least one non-space character.",
         )
 
-    results = get_retriever().search(
-        question,
-        top_k=request.top_k,
-    )
-
-    if not results:
-        return {
-            "query": question,
-            "answer": "I couldn't find relevant information in the available documents.",
-            "sources": [],
-        }
-
-    chunks = [chunk for chunk, _score in results]
-
     try:
-        answer = generate_answer(question, chunks)
+        answer, sources = generate_answer(
+            question=question,
+            retriever=get_retriever(),
+            top_k=request.top_k,
+        )
     except RuntimeError as error:
         raise HTTPException(
             status_code=500,
             detail=str(error),
+        ) from error
+    except ValueError as error:
+        raise HTTPException(
+            status_code=502,
+            detail="The model returned an invalid tool request.",
         ) from error
     except OpenAIError as error:
         raise HTTPException(
@@ -141,21 +136,6 @@ def ask_question(request: AskRequest):
                 "settings and backend logs."
             ),
         ) from error
-
-    sources = [
-        {
-            "citation": f"[{citation_number}]",
-            "chunk_id": chunk.chunk_id,
-            "document_id": chunk.document_id,
-            "title": chunk.title,
-            "source_url": chunk.source_url,
-            "source_type": chunk.source_type,
-            "page_number": chunk.page_number,
-            "score": round(score, 4),
-            "text": chunk.text,
-        }
-        for citation_number, (chunk, score) in enumerate(results, start=1)
-    ]
 
     return {
         "query": question,
