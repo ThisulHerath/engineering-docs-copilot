@@ -7,6 +7,33 @@ from openai import OpenAI
 
 from .ingestion import DocumentChunk
 
+SEARCH_KNOWLEDGE_BASE_TOOL = {
+    "type": "function",
+    "name": "search_knowledge_base",
+    "description": (
+        "Search the Sri Lankan gems and jewellery knowledge base for "
+        "relevant evidence. Use this for questions about the sector, "
+        "gem exports, licences, regulations, or related topics."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "query": {
+                "type": "string",
+                "description": "A focused search query for the knowledge base.",
+            },
+            "top_k": {
+                "type": "integer",
+                "description": "Number of evidence chunks to retrieve, from 1 to 8.",
+                "minimum": 1,
+                "maximum": 8,
+            },
+        },
+        "required": ["query"],
+        "additionalProperties": False,
+    },
+}
+
 
 BACKEND_DIRECTORY = Path(__file__).resolve().parents[1]
 load_dotenv(BACKEND_DIRECTORY / ".env")
