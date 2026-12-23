@@ -10,6 +10,10 @@ from openai import OpenAI
 from .retrieval import HybridRerankingRetriever
 from .tools import search_knowledge_base
 
+import logging
+from time import perf_counter
+
+logger = logging.getLogger(__name__)
 
 SEARCH_KNOWLEDGE_BASE_TOOL = {
     "type": "function",
