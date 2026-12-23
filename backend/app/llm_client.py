@@ -80,11 +80,25 @@ def execute_tool_call(
     if not isinstance(query, str):
         raise ValueError("The tool query must be a string.")
 
-    return search_knowledge_base(
+    started_at = perf_counter()
+
+    results = search_knowledge_base(
         query=query,
         retriever=retriever,
         top_k=top_k,
     )
+
+    elapsed_ms = (perf_counter() - started_at) * 1000
+
+    logger.info(
+        "tool_execution name=%s top_k=%d results=%d duration_ms=%.1f",
+        tool_name,
+        top_k,
+        len(results),
+        elapsed_ms,
+    )
+
+    return results
 
 
 def generate_answer(
